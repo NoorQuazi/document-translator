@@ -6,27 +6,27 @@ from deep_translator import MyMemoryTranslator, GoogleTranslator
 
 st.set_page_config(page_title="Document Translator", page_icon="🌐", layout="centered")
 
-# MyMemoryTranslator works reliably with explicit language codes/names
-LANG_OPTIONS = {
-    "English": ("en", "english"),
-    "Spanish": ("es", "spanish"),
-    "French": ("fr", "french"),
-    "German": ("de", "german"),
-    "Japanese": ("ja", "japanese"),
-    "Hindi": ("hi", "hindi"),
+# Use full language names supported by deep-translator
+LANG_MAP = {
+    "English": "english",
+    "Spanish": "spanish",
+    "French": "french",
+    "German": "german",
+    "Japanese": "japanese",
+    "Hindi": "hindi",
 }
 
 
-def translate_single(text, src_mm, tgt_mm, tgt_google):
+def translate_single(text, src_lang, tgt_lang):
     if not isinstance(text, str) or not text.strip():
         return ""
 
     clean_text = text.strip()
 
-    # 1. Try MyMemoryTranslator first (works when Google free endpoint blocks cloud IPs)
+    # 1. Try MyMemoryTranslator with full language name
     for attempt in range(2):
         try:
-            res = MyMemoryTranslator(source=src_mm, target=tgt_mm).translate(clean_text)
+            res = MyMemoryTranslator(source=src_lang, target=tgt_lang).translate(clean_text)
             if res and not res.startswith("MYMEMORY WARNING"):
                 return res
         except Exception as e1:
@@ -35,7 +35,7 @@ def translate_single(text, src_mm, tgt_mm, tgt_google):
 
     # 2. Fallback to GoogleTranslator if MyMemory fails
     try:
-        res_g = GoogleTranslator(source="auto", target=tgt_google).translate(clean_text)
+        res_g = GoogleTranslator(source="auto", target=tgt_lang).translate(clean_text)
         if res_g:
             return res_g
     except Exception as e2:
@@ -49,13 +49,12 @@ st.write("Upload any Excel (`.xlsx`) or Text (`.txt`) file to instantly translat
 
 col1, col2 = st.columns(2)
 with col1:
-    source_label = st.selectbox("Source Language", list(LANG_OPTIONS.keys()), index=0)
+    source_label = st.selectbox("Source Language", list(LANG_MAP.keys()), index=0)
 with col2:
-    target_label = st.selectbox("Target Language", list(LANG_OPTIONS.keys()), index=5)
+    target_label = st.selectbox("Target Language", list(LANG_MAP.keys()), index=5)
 
-src_code = LANG_OPTIONS[source_label][0]
-tgt_code = LANG_OPTIONS[target_label][0]
-tgt_google_name = LANG_OPTIONS[target_label][1]
+src_lang = LANG_MAP[source_label]
+tgt_lang = LANG_MAP[target_label]
 
 uploaded_file = st.file_uploader("Choose a file", type=["txt", "xlsx", "xls"])
 
@@ -70,8 +69,10 @@ if uploaded_file is not None:
                 source_col = df.columns[0]
                 translations = []
                 for val in df[source_col]:
-                    translations.append(translate_single(str(val) if pd.notna(val) else "", src_code, tgt_code, tgt_google_name))
-                    time.sleep(0.6)
+                    translations.append(
+                        translate_single(str(val) if pd.notna(val) else "", src_lang, tgt_lang)
+                    )
+                    time.sleep(0.7)
                 df["Translated Text"] = translations
 
                 output = io.BytesIO()
@@ -96,10 +97,10 @@ if uploaded_file is not None:
                 idx = 1
                 for line in lines:
                     if line:
-                        translated = translate_single(line, src_code, tgt_code, tgt_google_name)
+                        translated = translate_single(line, src_lang, tgt_lang)
                         translated_lines.append(f"{idx}. {line} -> {translated}\n")
                         idx += 1
-                        time.sleep(0.6)
+                        time.sleep(0.7)
                     else:
                         translated_lines.append("\n")
 
